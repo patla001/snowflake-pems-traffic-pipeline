@@ -14,7 +14,12 @@ When California locked down in March 2020, San Diego freeway congestion fell **6
 
 ## Live demo
 
-- **Tableau dashboard** — _Tableau Public URL coming soon_ (workbook in `tableau/dashboard.twb`)
+- **Tableau dashboard** — _Tableau Public URL coming soon_ — a 4-dashboard analytical story (Statewide Overview → Top Bottlenecks → Time Patterns → Holiday Anomalies + San Diego deep-dive) backed by 5 ANALYTICS views. Workbook + build spec in [`tableau/`](tableau/README.md).
+
+  | Statewide overview | Top bottlenecks | Time patterns | Holiday anomalies |
+  |---|---|---|---|
+  | ![Overview](tableau/screenshots/01-overview.png) | ![Bottlenecks](tableau/screenshots/02-bottlenecks.png) | ![Patterns](tableau/screenshots/03-time-patterns.png) | ![Holidays](tableau/screenshots/04-holiday-anomalies.png) |
+
 - **dbt docs site** — [`patla001.github.io/snowflake-pems-traffic-pipeline`](https://patla001.github.io/snowflake-pems-traffic-pipeline) (lineage graph, model descriptions, column-level catalog from Snowflake INFORMATION_SCHEMA — once GitHub Pages is enabled)
 
 ## What the data shows
@@ -30,12 +35,13 @@ District 11 (San Diego region) freeway congestion, measured as total vehicle-hou
 | 2023 | 13.0 M | 25.0 M | |
 | 2024 | 12.6 M | 24.8 M | ~83 % of pre-COVID |
 
-Plus four other angles surfaced via SQL views in `ANALYTICS`:
+Plus five other angles surfaced via SQL views in `ANALYTICS`:
 - **District-month scorecard** — speed, delay, VMT by district and month
 - **Holiday vs. non-holiday** — federal + CA holidays vs same-weekday baseline
 - **Day vs. night patterns** — daylight/nighttime split using a sunrise-approximation flag on `dim_time_of_day`
 - **Top bottlenecks** — stations ranked by cumulative delay, geocoded for map visuals
 - **Wait-by-freeway-hour** — freeway × hour-of-day heatmap for spotting the AM/PM peak shape
+- **Wait-by-pattern** — district × freeway × day-of-week × hour-of-day collapsed across history (the hero heatmap of the Tableau Public story; sized to fit under Tableau Public's 15M-row extract ceiling)
 
 ## Architecture
 
@@ -207,7 +213,11 @@ snowflake/
 │   ├── profiles.yml                       # reads SNOWSQL_PWD env var; no secrets committed
 │   ├── snapshots/dim_station_snapshot.sql # SCD2 via 'check' strategy + invalidate_hard_deletes
 │   └── models/                            # sources.yml + marts/ (4 models, 18 tests)
-├── tableau/dashboard.twb                  # Tableau Desktop workbook
+├── tableau/                               # 4-dashboard Tableau Public story
+│   ├── README.md                          # Build / refresh / publish workflow
+│   ├── spec.md                            # Worksheet-by-worksheet design recipe (calcs, marks, filters, actions)
+│   ├── dashboard.twb                      # Tableau Desktop workbook (credential-scrubbed for publishing)
+│   └── screenshots/                       # PNG screenshots referenced in this README's Live demo section
 ├── tests/dags/                            # DAG import / tag / retries pytest
 ├── docs/PIPELINE_EXECUTION.md             # Long-form pipeline runbook
 ├── .astro/config.yaml                     # Astro project marker
