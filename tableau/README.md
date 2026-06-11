@@ -14,13 +14,23 @@ A 4-dashboard analytical story built on top of the PeMS pipeline's
 - A free [public.tableau.com](https://public.tableau.com) account
 - The Snowflake `ANALYTICS` schema populated (run the pipeline once first)
 - `v_wait_by_pattern` view created — it's the only new SQL the polish
-  needed. Apply it with:
+  needed. Apply it the same way as every other view in `sql/04_views.sql`
+  (the file is idempotent — `CREATE OR REPLACE VIEW`, safe to re-run):
 
   ```bash
-  ./scripts/snowsql.sh -f sql/04_views.sql
+  # Uses the snowsql `pems` connection in ~/.snowsql/config; password
+  # comes from SNOWSQL_PWD env var (the # in the literal password
+  # confuses configparser — see feedback_snowsql_password_hash memory).
+  SNOWSQL_PWD="$(grep '^SNOWSQL_PWD=' .env | cut -d= -f2-)" \
+    snowsql -c pems -f sql/04_views.sql
   ```
 
-  (The script lives in `scripts/`; re-running `04_views.sql` is idempotent.)
+  Then sanity-check the row count:
+
+  ```bash
+  SNOWSQL_PWD="$(grep '^SNOWSQL_PWD=' .env | cut -d= -f2-)" \
+    snowsql -c pems -q "SELECT COUNT(*) FROM TRAFFIC_PEMS_DB.ANALYTICS.v_wait_by_pattern;"
+  ```
 
 ## Refreshing the extracts
 
