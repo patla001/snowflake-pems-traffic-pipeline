@@ -92,8 +92,10 @@ delay_veh_hours    = MAX( (1/avg_speed − 1/65) × length_mi × total_flow, 0 )
 
 ### Tableau integration
 - Connect to `TRAFFIC_PEMS_DB.ANALYTICS`.
-- Five views: `v_district_summary`, `v_wait_by_freeway_hour`, `v_holiday_vs_normal`, `v_day_vs_night`, `v_top_bottlenecks`.
+- Six views: `v_district_summary`, `v_wait_by_freeway_hour`, `v_holiday_vs_normal`, `v_day_vs_night`, `v_top_bottlenecks`, `v_wait_by_pattern`.
 - Hourly-grain views (`v_wait_by_freeway_hour`, `v_day_vs_night`) scan `fact_traffic_hour` — use a **Tableau extract refreshed nightly** rather than live.
+- The Tableau Public workbook is a **4-dashboard story** (Statewide Overview → Top Bottlenecks → Time Patterns → Holiday Anomalies + SD deep-dive). Build spec lives in [`tableau/spec.md`](tableau/spec.md); workflow + sanitization steps in [`tableau/README.md`](tableau/README.md). The `.twb` ships with **empty `server` / `username` / `service` attrs** — re-enter in Tableau Desktop, never commit credentials.
+- `v_wait_by_pattern` is the **only view added for the polish**: it collapses the date dimension from `v_wait_by_freeway_hour` to fit Tableau Public's ~15M-row extract ceiling. Grain: district × freeway × day-of-week × hour-of-day (~400k rows statewide). Hero heatmap of the published workbook lives on this view.
 
 ## dbt project (parallel transform layer)
 
