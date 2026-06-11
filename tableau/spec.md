@@ -254,3 +254,271 @@ Set up these dashboard actions (Dashboard → Actions → Add Action):
 - [ ] `.twbx` opens cleanly on a machine without Snowflake credentials (the extract proves it)
 - [ ] Tableau Public URL renders the story on first load with no auth required
 - [ ] 4 screenshots committed to `tableau/screenshots/` (one per dashboard, 1600px wide PNG)
+- [ ] All 3 parameters (`pYear`, `pDistrict`, `pMetric`) wired across every dashboard
+- [ ] Navigation buttons present on D1–D4; Reset button clears filters + parameters
+- [ ] Radar chart, score quadrant, and California map all render with `Animations: On`
+
+---
+
+# Interactivity layer + advanced charts
+
+This section is what turns the workbook from "a collection of charts" into a
+recruiter-grade interactive analysis. Add these AFTER the 4 base dashboards
+exist — they bolt on top using Tableau parameters, dashboard actions, and
+table calcs. No new SQL is needed; all advanced chart types are achievable
+with the existing views.
+
+## Three workbook-wide parameters
+
+Create these once (Data pane → ▼ → Create Parameter), then drag onto every
+dashboard. They drive cross-worksheet filtering via parameter actions.
+
+| Name        | Type    | Allowable values                                              | Default   | Wired to                                  |
+| ----------- | ------- | ------------------------------------------------------------- | --------- | ----------------------------------------- |
+| `pYear`     | Integer | List: 2022, 2023, 2024, 2025 (extract years available)        | 2024      | Every worksheet via filter calc `[Year] = [pYear]` |
+| `pDistrict` | String  | List: District 1 … District 12 + 'All'                        | All       | Every worksheet via `[District Name] = [pDistrict] OR [pDistrict] = 'All'` |
+| `pMetric`   | String  | List: 'Delay (Vh-Hr)', 'Avg Speed (mph)', 'VMT', 'Flow'       | Delay (Vh-Hr) | Drives Color/Size of the score plot + radar |
+
+For each measure-switcher, add the calc:
+```
+[Selected Metric] =
+CASE [pMetric]
+  WHEN 'Delay (Vh-Hr)'   THEN SUM([Total Delay Veh Hours])
+  WHEN 'Avg Speed (mph)' THEN AVG([Avg Speed Mph])
+  WHEN 'VMT'             THEN SUM([Total Vmt])
+  WHEN 'Flow'            THEN SUM([Total Flow Veh])
+END
+```
+
+## Dynamic titles
+
+Every dashboard title becomes dynamic. Drag a `Text` object into the title
+container and embed parameter values:
+
+```
+California Freeway Delay — <pYear>, <pDistrict>
+```
+
+Tableau renders parameter substitutions automatically when the parameter
+changes. Net effect: the title updates as the user clicks around, so it
+always answers "what am I looking at right now?"
+
+---
+
+## Advanced chart 1 — California station-density map (Dashboard 1 hero)
+
+**Replaces** the simple district bar chart on Dashboard 1 — a geographic
+view is more recognizable and works harder for a recruiter scan.
+
+*Source: `v_top_bottlenecks` (has `Latitude`, `Longitude` per station)*
+
+### Construction
+- Mark type: **Map** (built-in California is fine — Map → Background Maps → Light)
+- **Detail**: `[Station Id]` (so each dot is a station)
+- **Latitude** → Rows, **Longitude** → Columns (Tableau auto-detects from column names; if not, right-click → Geographic Role → Latitude/Longitude)
+- **Color**: `[District Name]` (categorical, Color Blind 10 palette)
+- **Size**: `SUM([Sum Delay Veh Hours])` — bigger dot = more delay
+- **Filters**: `[pYear]`, `[pDistrict]`
+- **Map Layers** (Map menu → Map Layers): turn on `Coastline`, `State Borders`, `County Borders`; turn off everything else (cleaner look)
+- **Set map controls** (Map menu → Map Options): disable pan/zoom **only for the static screenshot version**; leave them on in the live Tableau Public build so users can pan/zoom freely
+
+### Tooltip
+```
+<District Name> — <Freeway> <Direction Of Travel>
+─────────────
+<Station Name>
+Total delay     <SUM(Sum Delay Veh Hours)> Vh-Hr
+Avg peak speed  <AVG(Avg Peak Hour Speed Mph)> mph
+```
+
+### Why this works as the hero
+Bar charts of districts force a recruiter to read labels. A station-level
+map of California where the LA basin glows visibly larger than every other
+district communicates the headline finding **in 2 seconds**.
+
+---
+
+## Advanced chart 2 — Radar / spider plot (Dashboard 2 — Top Bottlenecks)
+
+**Adds to** Dashboard 2 — compares the top 5 worst stations across 5
+normalized metrics on a single radial chart.
+
+*Source: `v_top_bottlenecks`*
+
+### Construction (the table-calc dance)
+
+Tableau has no native radar mark. The standard recipe:
+
+1. Pivot the wide view (Data Source pane → select the 5 measure columns →
+   right-click → Pivot). Result: one row per `(Station, Metric Name, Value)`.
+2. Create calcs:
+   ```
+   [Normalized Value]  = (SUM([Pivot Field Values]) - WINDOW_MIN(SUM([Pivot Field Values])))
+                       / (WINDOW_MAX(SUM([Pivot Field Values])) - WINDOW_MIN(SUM([Pivot Field Values])))
+   [Axis Index]        = INDEX()
+   [Axis Count]        = WINDOW_COUNT(SUM([Pivot Field Values]))
+   [Angle]             = ([Axis Index] - 1) * 2 * PI() / [Axis Count]
+   [X]                 = [Normalized Value] * COS([Angle])
+   [Y]                 = [Normalized Value] * SIN([Angle])
+   ```
+3. Worksheet:
+   - **Columns**: `[X]` → make Continuous
+   - **Rows**: `[Y]` → make Continuous
+   - **Detail**: `[Station Name]` (one polygon per station)
+   - **Path**: `[Pivot Field Names]` (sorted alphabetically — the metric order defines the axis arrangement)
+   - **Color**: `[Station Name]` (top 5 only via filter on `RANK_UNIQUE([Sum Delay Veh Hours]) <= 5`)
+   - **Mark type**: **Polygon** (filled) with 30% opacity; OR **Line + Circle** dual-axis for an outline-only look
+4. **Hide both X and Y axes** (right-click → Show Header off, gridlines off, zerolines off)
+5. **Add radar grid** as a separate transparent worksheet layered behind: 5 concentric circles + 5 radial spokes (build with a parameterized circle calc, OR drop in a pre-made PNG of grid lines and use a background image)
+6. **Axis labels**: add as text annotations at each spoke endpoint (one annotation per metric: Delay, Speed, Flow, VMT, Days Observed)
+
+### Tooltip
+```
+<Station Name>
+<Pivot Field Names>:  <SUM(Pivot Field Values)>
+Normalized (0–1):     <Normalized Value>
+```
+
+### Why this works
+A radar chart of 5 stations × 5 metrics on one panel lets a recruiter see
+instantly that *"Station 1108655 is bad at every dimension"* vs. *"Station
+716326 is bad on flow only — it's a volume problem, not a chronic
+slowdown."* It's a recognizable analyst-grade visualization.
+
+---
+
+## Advanced chart 3 — Quadrant score plot (Dashboard 1 — Overview)
+
+**Adds to** Dashboard 1 — a scatter that ranks all 12 districts on speed
+vs. efficiency, with VMT-weighted dot size and quadrant labels.
+
+*Source: `v_district_summary`*
+
+### Calculated fields
+```
+[Delay per VMT]      = SUM([Total Delay Veh Hours]) / NULLIF(SUM([Total Vmt]), 0)
+[Speed (Year Avg)]   = AVG([Avg Speed Mph])
+[Median Speed]       = WINDOW_MEDIAN([Speed (Year Avg)])
+[Median Delay/VMT]   = WINDOW_MEDIAN([Delay per VMT])
+[Quadrant]           = IF [Speed (Year Avg)] >= [Median Speed]
+                            AND [Delay per VMT] < [Median Delay/VMT] THEN 'Best'
+                       ELSEIF [Speed (Year Avg)] < [Median Speed]
+                            AND [Delay per VMT] >= [Median Delay/VMT] THEN 'Worst'
+                       ELSEIF [Speed (Year Avg)] >= [Median Speed] THEN 'High speed, high delay'
+                       ELSE 'Low speed, low delay'
+                       END
+```
+
+### Construction
+- Mark type: **Circle**
+- **Columns**: `[Speed (Year Avg)]`
+- **Rows**: `[Delay per VMT]`
+- **Size**: `SUM([Total Vmt])`
+- **Color**: `[Quadrant]` (4 buckets) — use Color Blind 10
+- **Label**: `[District Name]` (Mark → Label → Always Show)
+- **Filters**: `[pYear]`
+- **Reference lines**: `Analytics` pane → drag `Constant Line` to X axis (`[Median Speed]`), drag another to Y axis (`[Median Delay/VMT]`). Label them "Median speed" and "Median delay/VMT".
+- **Quadrant annotations**: 4 floating Text marks, one in each quadrant, e.g. *"Best (top-right)"*, *"Bottleneck districts (bottom-left)"*.
+
+### Tooltip
+```
+District <District Name>
+Year: <pYear>
+─────────────
+Avg speed         <Speed (Year Avg)> mph
+Delay per VMT     <Delay per VMT>
+Total VMT         <SUM(Total Vmt)>
+Position          <Quadrant>
+```
+
+### Why this works
+Recruiters who do BI work love quadrant charts because they communicate
+strategy at a glance: *"District 7 is the worst on both axes — it's where
+investment matters most."* It's the chart consultants put on every slide.
+
+---
+
+## Cross-dashboard interactivity
+
+### 5 dashboard actions (Dashboard → Actions → Add Action)
+
+| # | Type                | Source                       | Target                       | Trigger | Effect                                                            |
+| - | ------------------- | ---------------------------- | ---------------------------- | ------- | ----------------------------------------------------------------- |
+| 1 | **Filter**          | D1 station map → click       | D2 (all sheets)              | Select  | Drills the bottleneck map to the clicked district                  |
+| 2 | **Parameter**       | D1 score quadrant → click    | (target param: `pDistrict`)  | Select  | Sets `pDistrict` to the clicked district name — propagates everywhere |
+| 3 | **Highlight**       | D2 map → click               | D2 top-20 table              | Hover   | Highlights the matching row in the rank table                      |
+| 4 | **Filter**          | D3 heatmap cell → click      | D3 peak-period bars + d/n   | Select  | Filters bottom-row charts to the clicked day-of-week/hour          |
+| 5 | **Filter**          | D4 holiday bar → click       | D4 SD case-study panel       | Select  | Filters the SD deep-dive worksheets to the clicked holiday         |
+
+### 3 navigation buttons per dashboard
+Use the **Button** dashboard object (Objects pane → drag *Button*). For each:
+- Image: arrow icon (`◀`, `▶`, `⌂`) — Tableau has built-in glyphs or drop in a PNG
+- Tooltip: "Previous dashboard", "Next dashboard", "Home"
+- **Action**: Edit → Navigation → target dashboard
+
+Place them as a small toolbar in the top-right of every dashboard.
+
+### 1 reset button (D1 only)
+- Add a **Button** → "Reset filters"
+- Action: **Change Parameter** → `pYear` to default, `pDistrict` to "All"
+- Pair with a `Clear` set action to clear any cell-level filters
+
+### Animations
+- **Format → Animations → On** (workbook-level)
+- Duration: 0.4 sec, Style: Sequential
+- Applies to every transition — dots move smoothly when filters change. Big polish win for almost no work.
+
+### Hover highlighters
+For each categorical field a user is likely to hover (District, Freeway,
+Day-of-Week), drag the dimension to the **Color** shelf of one sheet, then
+right-click that color legend → **Show Highlighter**. The legend becomes a
+dropdown filter + hover-to-highlight control.
+
+### Mobile / phone layout
+On each dashboard: **Dashboard pane → Phone tab → Add Phone Layout**.
+Tableau will auto-stack the floating containers. Bump the title font down
+to 14pt and hide the secondary callouts. Tableau Public renders the phone
+layout automatically when viewed on mobile.
+
+---
+
+## Updated dashboard assembly (revisions to the base 4)
+
+### Dashboard 1 — Overview (revised)
+
+| Region            | Was                       | Now                                       |
+| ----------------- | ------------------------- | ----------------------------------------- |
+| Top band          | 4 KPI tiles               | 4 KPI tiles (+ year-over-year delta arrows) |
+| Mid-left (60%)    | District bar chart        | **California station-density map** (hero)  |
+| Mid-right (40%)   | Monthly trend             | **Quadrant score plot** (districts)        |
+| Bottom            | (none)                    | Monthly trend (full width, shorter height) |
+| Sidebar           | (none)                    | `pYear` + `pDistrict` + `pMetric` controls |
+| Top-right toolbar | (none)                    | `◀ ▶ ⌂` navigation + `Reset` button         |
+
+### Dashboard 2 — Bottlenecks (revised)
+- Add the **radar/spider chart** in the right column under the top-20 table
+- Radar filters to the top-5 stations of the current `pDistrict` selection
+
+### Dashboard 3 — Time Patterns (revised)
+- Add a **filter action** so clicking a heatmap cell drills the peak-period bars to that day-of-week
+- Add a **Show Highlighter** on `Day Name` so users can highlight a single weekday
+
+### Dashboard 4 — Holiday Anomalies (revised)
+- Add a **lollipop "lift" chart**: each holiday's delay vs the matched-baseline (calc: `(holiday − baseline) / baseline`). Sorted descending. Reference line at 0. Color-codes positive lift in accent, negative in grey.
+
+---
+
+## Why this raises the recruiter ceiling
+
+The base 4 dashboards prove you can build a pipeline. The interactivity
+layer proves you can think about **how a human actually explores data**:
+
+- **California map**: "I built a data pipeline at California scale, here's the geography"
+- **Radar chart**: "I can stretch Tableau past its built-in mark types using table calcs"
+- **Quadrant score plot**: "I can frame analytical findings the way consultants do"
+- **Parameters + actions**: "The dashboard responds to the user's questions, not just the ones I anticipated"
+
+A recruiter who clicks the published Tableau Public link and finds a map
+that drills, a radar that compares, and quadrants that frame strategy —
+that's the difference between *"nice student project"* and *"this person
+ships analyst-ready BI."*
