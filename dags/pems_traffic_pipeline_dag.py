@@ -120,7 +120,7 @@ task_merge_staging = SQLExecuteQueryOperator(
         "'{{ ti.xcom_pull(task_ids=\"get_batch_id\", key=\"batch_id\") }}');",
 )
 
-# SCD2 + Type 1 dimension merges (run in parallel after staging)
+# SCD2 + Type 1 dimension merges (freeway reads dim_station, so it runs second)
 task_scd2_station = SQLExecuteQueryOperator(
     task_id="scd2_dim_station",
     dag=dag,

@@ -26,9 +26,10 @@ astro deploy                         # or: astro deploy <deployment-id>
 
 ### Tests
 ```bash
-AIRFLOW_HOME=$PWD .venv/bin/python -m pytest tests/ -v
+AIRFLOW_HOME=$PWD .venv/bin/python -m pytest tests/dags -v
+pytest tests/transform -v            # needs requirements-test.txt; no Airflow or Snowflake
 ```
-Three tests: DAG import errors, tag presence, `default_args["retries"] >= 2`. **Keep `retries >= 2` in any DAG** or the test fails.
+Three DAG tests: DAG import errors, tag presence, `default_args["retries"] >= 2`. **Keep `retries >= 2` in any DAG** or the test fails.
 
 ### Local Python venv (optional, no Docker)
 ```bash
@@ -47,10 +48,10 @@ pip install -r requirements-airflow.txt
 ### Star schema
 - **Fact `fact_traffic_hour`** — grain: one row per (station, hour). Clustered by `(posted_date_sk, district_sk)`. ~1B rows statewide × hourly × 3 years.
 - **Rollup `agg_traffic_daily`** — pre-aggregated daily fact (24× smaller). **Tableau should hit this by default**; only fall back to hourly when time-of-day is needed.
-- **`dim_station`** — SCD Type 2 (lane_count, station_type, freeway, lat/lon can change). Natural key = PeMS `station_id`.
+- **`dim_station`** — SCD Type 2 on freeway, direction, district, station_type (lane_count and lat/lon are Type 1). Natural key = PeMS `station_id`.
 - **`dim_freeway`** — Type 1, derived from current station meta. Compound NK = `(freeway_number, direction_of_travel)`.
 - **`dim_district`** — 12 Caltrans districts, hand-seeded.
-- **`dim_holiday`** — Federal + CA state holidays 2022–2026, hand-seeded with `is_travel_heavy` flag.
+- **`dim_holiday`** — Federal + CA state holidays Dec 2015–2026, hand-seeded with `is_travel_heavy` flag.
 - **`dim_time_of_day`** — 24 rows, peak periods (AM_PEAK / MIDDAY / PM_PEAK / EVENING / OVERNIGHT), `is_daylight_approx`.
 - **`dim_date`** — calendar 2015–2030 + `19000101` sentinel for unmatched dates.
 
@@ -101,7 +102,7 @@ A `dbt/` subproject at the repo root is being introduced alongside the procs. Co
 - **Separate venv** — `.venv-dbt/` only; **never** install `dbt-core` into the Airflow venv (Airflow 3 / dbt dependency pins clash badly).
 - **Run via `./scripts/dbt.sh <cmd>`** — wrapper sources `.env` (so `SNOWSQL_PWD` is set) and pins `--profiles-dir`/`--project-dir` to `./dbt`. `profiles.yml` is committed (no secrets — password comes from `SNOWSQL_PWD` env var via `env_var()`).
 - **Schema isolation** — dbt builds into `TRAFFIC_PEMS_DB.DBT_DEV_MARTS` (dbt prepends the target name `DBT_DEV` to `MARTS`). The procs continue to own `EDW`. Diff rowcounts/columns between the two before repointing anything (Tableau, downstream views).
-- **Ports in progress** — only `dim_freeway` is dbt-built today. The proc-built `EDW.dim_freeway` is still authoritative; the dbt copy exists for verification.
+- **Four models are ported** — `dim_freeway`, `dim_station`, `fact_traffic_hour`, `agg_traffic_daily`. The proc-built `EDW` tables are still authoritative; the dbt copies exist for verification.
 - **Airflow integration** — `dags/pems_dbt_build_dag.py` runs `dbt deps + snapshot + build` via a `BashOperator` against a separate venv pre-baked into the Airflow image at `/opt/dbt-venv` (see `Dockerfile`/`Dockerfile.local`). docker-compose mounts `./dbt:/opt/airflow/dbt`; Astro's `Dockerfile` `COPY dbt /usr/local/airflow/dbt` since Astro's ONBUILD only auto-copies dags/plugins/include.
 
 ## Conventions worth knowing

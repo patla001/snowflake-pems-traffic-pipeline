@@ -10,21 +10,16 @@
 -- (sql/03_pipeline_fact_load.sql:84-140).
 --
 -- Aggregates fact_traffic_hour to one row per (station, day). On incremental
--- runs, only re-aggregates dates that have new hourly rows since the last
--- build of this model.
+-- runs, re-aggregates whole days in the same window as fact_traffic_hour, so a
+-- day that was partly loaded is corrected on the next run.
 
 with fact as (
     select * from {{ ref('fact_traffic_hour') }}
 
     {% if is_incremental() %}
-    where posted_date_sk in (
-        select distinct posted_date_sk
-        from {{ ref('fact_traffic_hour') }}
-        where posted_date_sk > (
-            select coalesce(max(posted_date_sk), 0)
-            from {{ this }}
-        )
-    )
+    where posted_date_sk >= to_number(to_char({{ incremental_window_start(
+        "select to_date(coalesce(max(posted_date_sk), 19000101)::varchar, 'YYYYMMDD') from " ~ this
+    ) }}, 'YYYYMMDD'))
     {% endif %}
 )
 
