@@ -1,5 +1,6 @@
 # Local Python venv (optional) — Airflow 3.x + providers.
-apache-airflow>=3.2.0,<4
+# Same minor version as Dockerfile.local; newer releases change the DagBag API used in tests.
+apache-airflow>=3.2.0,<3.3
 apache-airflow-providers-snowflake>=5.0.0
 apache-airflow-providers-standard>=1.0.0
 apache-airflow-providers-fab>=2.0.0
