@@ -3,7 +3,8 @@
 -- ============================================================
 --
 -- dim_station is SCD Type 2 — close prior row + insert new when freeway,
--- direction, station_type, lane_count, or location changes.
+-- direction, district, or station_type changes. Location, lane_count and name
+-- are Type 1: updated in place on the current row (Step 3).
 -- dim_freeway is Type 1 (no history) — derived from current station meta.
 -- dim_district and dim_holiday are hand-seeded (see 03_seed_dim_*.sql).
 -- ============================================================

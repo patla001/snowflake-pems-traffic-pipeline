@@ -24,6 +24,9 @@ models:
       One row per (station, hour) with derived delay measures. dbt port of
       load_fact_traffic_hour(batch_id). Incremental on (station_sk,
       sample_datetime); first build scans all of stg_pems_hour_deduped.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [station_sk, sample_datetime]
     columns:
       - name: station_sk
         data_tests: [not_null]
@@ -45,6 +48,9 @@ models:
       Daily rollup of fact_traffic_hour by (station, date). 24× smaller than
       the hourly fact — preferred grain for Tableau when time-of-day isn't
       needed.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [station_sk, posted_date_sk]
     columns:
       - name: station_sk
         data_tests: [not_null]
