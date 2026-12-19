@@ -20,7 +20,7 @@
 | **Reliability** | Batch-keyed loads, deduplication, retries, 20 dbt data tests, SQL logic tests in CI |
 | **Docs** | [Live dbt docs and lineage graph](https://patla001.github.io/snowflake-pems-traffic-pipeline) · [pipeline runbook](docs/PIPELINE_EXECUTION.md) |
 
-SDSU capstone project. The Tableau workbook is in [`tableau/dashboard.twb`](tableau/dashboard.twb).
+SDSU capstone project. The Tableau workbook and the plan for a larger dashboard story are in [`tableau/`](tableau/README.md).
 
 ## What the data shows
 
@@ -43,12 +43,13 @@ xychart-beta
     bar [30.0, 10.3, 18.3, 19.8, 25.0, 24.8]
 ```
 
-Plus four other angles surfaced via SQL views in `ANALYTICS`:
+Plus five other angles surfaced via SQL views in `ANALYTICS`:
 - **District-month scorecard** — speed, delay, VMT by district and month
 - **Holiday vs. non-holiday** — federal + CA holidays vs same-weekday baseline
 - **Day vs. night patterns** — daylight/nighttime split using a sunrise-approximation flag on `dim_time_of_day`
 - **Top bottlenecks** — stations ranked by cumulative delay, geocoded for map visuals
 - **Wait-by-freeway-hour** — freeway × hour-of-day heatmap for spotting the AM/PM peak shape
+- **Wait-by-pattern** — district × freeway × day-of-week × hour-of-day collapsed across history (sized to fit Tableau Public's 15M-row extract limit)
 
 ## Architecture
 
@@ -104,7 +105,7 @@ flowchart LR
 | Transform (next) | **dbt-snowflake** ([`dbt/`](dbt/README.md)) | 4 models (`dim_freeway`, `dim_station` via snapshot, `fact_traffic_hour`, `agg_traffic_daily`) + 20 data tests, builds side-by-side in `DBT_DEV_MARTS` |
 | Airflow ↔ dbt | **`pems_dbt_build` DAG** ([`dags/pems_dbt_build_dag.py`](dags/pems_dbt_build_dag.py)) | Separate DAG running `dbt snapshot + build + test` in an isolated venv baked into the image |
 | Ingest | **SnowSQL `PUT`** via [`scripts/r3_backfill_year.sh`](scripts/r3_backfill_year.sh) | Multi-year + bash-3.2-portable backfill script with password prompt |
-| BI | **Tableau Desktop + Tableau Public** | 5 curated views in `ANALYTICS` schema; extract-based for the hourly grain |
+| BI | **Tableau Desktop + Tableau Public** | 6 curated views in `ANALYTICS` schema; extract-based for the hourly grain |
 | Tests | **pytest + DuckDB** | DAG import, retries and tags; dbt load logic run on DuckDB without a warehouse |
 
 ## Data volume & runtime
@@ -239,7 +240,10 @@ snowflake/
 │   ├── profiles.yml                       # reads SNOWSQL_PWD env var; no secrets committed
 │   ├── snapshots/dim_station_snapshot.sql # SCD2 via 'check' strategy + invalidate_hard_deletes
 │   └── models/                            # sources.yml + marts/ (4 models, 20 data tests)
-├── tableau/dashboard.twb                  # Tableau Desktop workbook
+├── tableau/
+│   ├── dashboard.twb                      # Tableau Desktop workbook (connection details removed)
+│   ├── README.md                          # Refresh and publish steps
+│   └── spec.md                            # Plan for a 4-dashboard story
 ├── tests/dags/                            # DAG import / tag / retries pytest
 ├── tests/transform/                       # dbt load logic, run on DuckDB
 ├── docs/PIPELINE_EXECUTION.md             # Long-form pipeline runbook
