@@ -61,15 +61,26 @@ UNION ALL
 SELECT 'dbt',  COUNT(*) FROM TRAFFIC_PEMS_DB.DBT_DEV_MARTS.dim_freeway;
 ```
 
-## What's here today
+## What's here
 
-- `dim_freeway` — port of the simplest dim merge proc.
+| Model | Built from | Type |
+|---|---|---|
+| `dim_freeway` | `EDW.merge_dim_freeway` | table |
+| `dim_station` | `dim_station_snapshot` + station metadata | table over an SCD2 snapshot |
+| `fact_traffic_hour` | `EDW.load_fact_traffic_hour` | incremental merge |
+| `agg_traffic_daily` | `EDW.refresh_agg_traffic_daily` | incremental merge |
 
-## What's coming (separate commits)
+`fact_traffic_hour` still joins the station and freeway dimensions built by the
+stored procedures, so the Airflow pipeline must run at least once first.
 
-- Port `load_fact_traffic_hour` and `refresh_agg_traffic_daily` to incremental models.
-- Replace the hand-rolled SCD2 in `merge_dim_station_scd2` with a `dbt snapshot`.
-- Wire `dbt build` into the Airflow DAG, eventually replacing the proc-call tasks.
+## Incremental runs and backfills
+
+Each run re-reads the last `lookback_days` (7) and merges on the model's key, so
+late hours are picked up. To load data older than that, pass a start date:
+
+```bash
+./scripts/dbt.sh build --vars '{backfill_start_date: "2018-01-01"}'
+```
 
 ## Refresh the docs site (`docs-site/index.html`)
 

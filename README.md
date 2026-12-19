@@ -6,16 +6,21 @@
 ![dbt](https://img.shields.io/badge/dbt--snowflake-1.8-FF694A?logo=dbt&logoColor=white)
 ![Tableau](https://img.shields.io/badge/Tableau-E97627?logo=tableau&logoColor=white)
 ![Python](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-5%20passing-brightgreen)
-![Rows](https://img.shields.io/badge/fact%20rows-132M-blueviolet)
-![License](https://img.shields.io/badge/license-Academic-blue)
+![Rows](https://img.shields.io/badge/fact%20rows-133M-blueviolet)
 
-When California locked down in March 2020, San Diego freeway congestion fell **66% in a single year** — and didn't fully recover for four years. This project pulls **12 years of Caltrans loop-detector data (≈133 million hourly rows)** into Snowflake and surfaces it in Tableau, so the question "where and when do Californians wait the longest in traffic?" can be answered with real numbers across the COVID era.
+**A batch data pipeline that turns 133 million hourly freeway sensor readings into a star schema for traffic-delay analysis.** It loads Caltrans data for the San Diego region (December 2015 to April 2026) into Snowflake, orchestrates it with Airflow, models it with stored procedures and dbt, and serves it to Tableau.
 
-## Live demo
+**Headline result:** San Diego freeway delay fell 66% from 2019 to 2020. In 2024 it was still about 17% below the 2019 level.
 
-- **Tableau dashboard** — _Tableau Public URL coming soon_ (workbook in `tableau/dashboard.twb`)
-- **dbt docs site** — [`patla001.github.io/snowflake-pems-traffic-pipeline`](https://patla001.github.io/snowflake-pems-traffic-pipeline) (lineage graph, model descriptions, column-level catalog from Snowflake INFORMATION_SCHEMA — once GitHub Pages is enabled)
+| | |
+|---|---|
+| **Scale** | 132,931,326 hourly fact rows from ~3.5 GB of raw exports |
+| **Speed** | Full backfill in about 3 minutes on a MEDIUM warehouse |
+| **Modeling** | Star schema, SCD2 station dimension, clustered fact table, daily rollup |
+| **Reliability** | Batch-keyed loads, deduplication, retries, 20 dbt data tests, SQL logic tests in CI |
+| **Docs** | [Live dbt docs and lineage graph](https://patla001.github.io/snowflake-pems-traffic-pipeline) · [pipeline runbook](docs/PIPELINE_EXECUTION.md) |
+
+SDSU capstone project. The Tableau workbook is in [`tableau/dashboard.twb`](tableau/dashboard.twb).
 
 ## What the data shows
 
@@ -29,6 +34,14 @@ District 11 (San Diego region) freeway congestion, measured as total vehicle-hou
 | 2022 | 12.5 M | 19.8 M | |
 | 2023 | 13.0 M | 25.0 M | |
 | 2024 | 12.6 M | 24.8 M | ~83 % of pre-COVID |
+
+```mermaid
+xychart-beta
+    title "San Diego freeway delay (million vehicle-hours)"
+    x-axis [2019, 2020, 2021, 2022, 2023, 2024]
+    y-axis "Million vehicle-hours" 0 --> 35
+    bar [30.0, 10.3, 18.3, 19.8, 25.0, 24.8]
+```
 
 Plus four other angles surfaced via SQL views in `ANALYTICS`:
 - **District-month scorecard** — speed, delay, VMT by district and month
@@ -88,17 +101,17 @@ flowchart LR
 | Warehouse | **Snowflake** | Dimensional model (SCD2 + Type 1), clustered hourly fact, daily rollup |
 | Orchestration | **Apache Airflow 3.x** (Astro Runtime) | 8-task DAG: COPY INTO → dedupe → SCD2 → fact → rollup |
 | Transform | **Snowflake Scripting procs** | Idempotent MERGE-style upserts for staging, dims, fact, rollup |
-| Transform (next) | **dbt-snowflake** ([`dbt/`](dbt/README.md)) | 4 models (`dim_freeway`, `dim_station` via snapshot, `fact_traffic_hour`, `agg_traffic_daily`) + 18 tests, builds side-by-side in `DBT_DEV_MARTS` |
+| Transform (next) | **dbt-snowflake** ([`dbt/`](dbt/README.md)) | 4 models (`dim_freeway`, `dim_station` via snapshot, `fact_traffic_hour`, `agg_traffic_daily`) + 20 data tests, builds side-by-side in `DBT_DEV_MARTS` |
 | Airflow ↔ dbt | **`pems_dbt_build` DAG** ([`dags/pems_dbt_build_dag.py`](dags/pems_dbt_build_dag.py)) | Separate DAG running `dbt snapshot + build + test` in an isolated venv baked into the image |
 | Ingest | **SnowSQL `PUT`** via [`scripts/r3_backfill_year.sh`](scripts/r3_backfill_year.sh) | Multi-year + bash-3.2-portable backfill script with password prompt |
 | BI | **Tableau Desktop + Tableau Public** | 5 curated views in `ANALYTICS` schema; extract-based for the hourly grain |
-| Tests | **pytest** | DAG import, retries ≥ 2, tag presence |
+| Tests | **pytest + DuckDB** | DAG import, retries and tags; dbt load logic run on DuckDB without a warehouse |
 
 ## Data volume & runtime
 
 | Metric | Value |
 |--------|-------|
-| Years covered | 2015-Dec → 2026-Apr (≈ 12 years of D11) |
+| Years covered | Dec 2015 → Apr 2026 (about 10 years of D11) |
 | Raw exports uploaded | 125 hourly + 58 metadata files (~3.5 GB total) |
 | Rows in `fact_traffic_hour` | **132,931,326** |
 | Rows in `agg_traffic_daily` (rollup) | ≈ 5.5 M |
@@ -122,7 +135,7 @@ The fact table is clustered on `(posted_date_sk, district_sk)` so common Tableau
 dim_station    dim_freeway     dim_district        dim_date         dim_time_of_day
 (SCD2)         (Type 1)        (12, seeded)        (calendar)       (24 rows)
 
-                              dim_holiday (CA + federal 2022–2026)
+                              dim_holiday (CA + federal, Dec 2015–2026)
 ```
 
 Derived "wait" measures (computed in `load_fact_traffic_hour`):
@@ -131,6 +144,24 @@ delay_min_per_veh  = max( (1/avg_speed − 1/65) × length_mi × 60, 0 )
 delay_veh_hours    = max( (1/avg_speed − 1/65) × length_mi × total_flow, 0 )
 ```
 65 mph is the free-flow reference (typical CA mainline posted limit). The `max(…, 0)` clamps avoid negative delay when a station happens to exceed free-flow.
+
+## Design decisions
+
+| Decision | Why |
+|---|---|
+| Batch ID passed through every Airflow task | Each load can be traced and limited to its own rows |
+| Deduplicate on `(station_id, sample_datetime)` before the fact load | Reloading a file replaces staged rows instead of duplicating them |
+| Cluster the fact on `(posted_date_sk, district_sk)` | Dashboards filter by date and district, so Snowflake can skip partitions |
+| Separate daily rollup | Dashboards that don't need hour of day read 24× fewer rows |
+| dbt incremental runs re-read a trailing 7-day window and merge | A simple "newer than the latest date" filter misses late data; a merge makes re-reading safe |
+| dbt builds beside the stored procedures | Results can be compared before any dashboard is switched over |
+
+## Known limitations
+
+- **History starts at the first load.** `dim_station` versions begin when a change is loaded, not when Caltrans made it, and facts join to the current station version.
+- **Loading older data into dbt models needs a start date:** `dbt build --vars '{backfill_start_date: "2018-01-01"}'`.
+- **Rejected rows are skipped.** `COPY INTO` uses `ON_ERROR = 'CONTINUE'`, so check Snowflake's `COPY_HISTORY` after a load.
+- **Files are downloaded by hand,** because PeMS requires a login.
 
 ## Quick start (full backfill)
 
@@ -167,7 +198,8 @@ For a no-Airflow manual run (useful for debugging) use [`scripts/r4_load_pipelin
 ```bash
 cp -n .env.example .env                    # then fill in AIRFLOW_CONN_SNOWFLAKE_DEFAULT
 docker compose up --build -d               # Airflow UI at http://localhost:8080 (admin / admin)
-pytest tests/                              # DAG import / tags / retries checks
+pytest tests/dags                          # DAG import / tags / retries checks
+pip install -r requirements-test.txt && pytest tests/transform   # dbt load logic on DuckDB
 ```
 
 ### Deploy to Astronomer Cloud
@@ -193,7 +225,7 @@ snowflake/
 │   ├── 03_seed_dim_date.sql               # Calendar 2015–2030 + sentinel
 │   ├── 03_seed_dim_time_of_day.sql        # 24 hours, peak periods, daylight flag
 │   ├── 03_seed_dim_district.sql           # 12 Caltrans districts
-│   ├── 03_seed_dim_holiday.sql            # Federal + CA holidays 2022–2026
+│   ├── 03_seed_dim_holiday.sql            # Federal + CA holidays Dec 2015–2026
 │   ├── 03_pipeline_ingest.sql             # merge_pems_staging_deduped procedure
 │   ├── 03_pipeline_scd2_merge.sql         # SCD2 + dim_freeway procedures
 │   ├── 03_pipeline_fact_load.sql          # Fact load + daily rollup procedures
@@ -206,9 +238,10 @@ snowflake/
 │   ├── dbt_project.yml
 │   ├── profiles.yml                       # reads SNOWSQL_PWD env var; no secrets committed
 │   ├── snapshots/dim_station_snapshot.sql # SCD2 via 'check' strategy + invalidate_hard_deletes
-│   └── models/                            # sources.yml + marts/ (4 models, 18 tests)
+│   └── models/                            # sources.yml + marts/ (4 models, 20 data tests)
 ├── tableau/dashboard.twb                  # Tableau Desktop workbook
 ├── tests/dags/                            # DAG import / tag / retries pytest
+├── tests/transform/                       # dbt load logic, run on DuckDB
 ├── docs/PIPELINE_EXECUTION.md             # Long-form pipeline runbook
 ├── .astro/config.yaml                     # Astro project marker
 ├── Dockerfile                             # Astro Runtime 3.2 — for Astronomer / Astro Cloud

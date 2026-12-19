@@ -12,8 +12,9 @@
 -- Differences from the proc:
 --   - No batch_id column. dbt incremental key is (station_sk, sample_datetime)
 --     instead of (ingest_batch_id) + NOT EXISTS anti-join.
---   - Subsequent runs only consider staging rows newer than max(sample_datetime)
---     already in this model. First build is a full CTAS.
+--   - Incremental runs re-read a trailing window (lookback_days) and merge, so
+--     late hours and corrected values are picked up. Older years need
+--     backfill_start_date. First build is a full CTAS.
 --
 -- Free-flow speed = 65 mph (typical CA mainline posted limit; tunable here).
 
@@ -21,10 +22,9 @@ with staging as (
     select * from {{ source('staging', 'stg_pems_hour_deduped') }}
 
     {% if is_incremental() %}
-    where sample_datetime > (
-        select coalesce(max(sample_datetime), '1900-01-01'::timestamp_ntz)
-        from {{ this }}
-    )
+    where sample_datetime >= {{ incremental_window_start(
+        "select coalesce(max(sample_datetime)::date, '1900-01-01'::date) from " ~ this
+    ) }}
     {% endif %}
 )
 

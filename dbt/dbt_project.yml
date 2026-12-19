@@ -16,6 +16,11 @@ clean-targets:
 
 require-dbt-version: ['>=1.8.0', '<2.0.0']
 
+vars:
+  # Days re-read on each incremental run, to pick up late-arriving hours.
+  # For older data, pass backfill_start_date (macros/incremental_window_start.sql).
+  lookback_days: 7
+
 models:
   pems_pipeline:
     +materialized: table
