@@ -1,12 +1,8 @@
 name: dbt docs → GitHub Pages
 
+# Manual only: generating the catalog needs an active Snowflake account.
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - 'dbt/**'
-      - '.github/workflows/dbt-docs.yml'
 
 permissions:
   contents: read
