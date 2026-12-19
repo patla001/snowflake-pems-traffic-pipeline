@@ -94,5 +94,5 @@ git add docs-site/index.html && git commit -m "Refresh dbt docs site"
 ```
 
 Or trigger the **dbt docs → GitHub Pages** workflow (requires `SNOWSQL_PWD`
-as a repository secret) to regenerate and deploy automatically on the next
-push that touches `dbt/`.
+as a repository secret) to regenerate and deploy it. It is started by hand because it needs an
+active Snowflake account.
