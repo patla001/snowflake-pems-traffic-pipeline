@@ -10,11 +10,15 @@
 
 **A batch data pipeline that turns 133 million hourly freeway sensor readings into a star schema for traffic-delay analysis.** It loads Caltrans data for the San Diego region (December 2015 to April 2026) into Snowflake, orchestrates it with Airflow, models it with stored procedures and dbt, and serves it to Tableau.
 
+![Demo: raw files, full local run, dbt lineage graph, and delay by year and by hour](docs/demo.gif)
+
+*Recorded from a real run of `scripts/local_demo.py` on the full dataset. [Run it yourself](#run-it-locally-without-snowflake).*
+
 **Headline result:** San Diego freeway delay fell 66% from 2019 to 2020. In 2024 it was still about 17% below the 2019 level.
 
 | | |
 |---|---|
-| **Scale** | 132,931,326 hourly fact rows from ~3.5 GB of raw exports |
+| **Scale** | 132,573,207 hourly fact rows from ~3.5 GB of raw exports |
 | **Speed** | Full backfill in about 3 minutes on a MEDIUM warehouse |
 | **Modeling** | Star schema, SCD2 station dimension, clustered fact table, daily rollup |
 | **Reliability** | Batch-keyed loads, deduplication, retries, 20 dbt data tests, SQL logic tests in CI |
@@ -32,7 +36,7 @@ District 11 (San Diego region) freeway congestion, measured as total vehicle-hou
 | 2020 | 12.9 M | **10.3 M** | lockdown — **−66 % vs 2019** |
 | 2021 | 12.1 M | 18.3 M | partial recovery |
 | 2022 | 12.5 M | 19.8 M | |
-| 2023 | 13.0 M | 25.0 M | |
+| 2023 | 12.6 M | 24.2 M | |
 | 2024 | 12.6 M | 24.8 M | ~83 % of pre-COVID |
 
 ```mermaid
@@ -40,7 +44,7 @@ xychart-beta
     title "San Diego freeway delay (million vehicle-hours)"
     x-axis [2019, 2020, 2021, 2022, 2023, 2024]
     y-axis "Million vehicle-hours" 0 --> 35
-    bar [30.0, 10.3, 18.3, 19.8, 25.0, 24.8]
+    bar [30.0, 10.3, 18.3, 19.8, 24.2, 24.8]
 ```
 
 Plus five other angles surfaced via SQL views in `ANALYTICS`:
@@ -114,7 +118,7 @@ flowchart LR
 |--------|-------|
 | Years covered | Dec 2015 → Apr 2026 (about 10 years of D11) |
 | Raw exports uploaded | 125 hourly + 58 metadata files (~3.5 GB total) |
-| Rows in `fact_traffic_hour` | **132,931,326** |
+| Rows in `fact_traffic_hour` | **132,573,207** (one per raw row, checked against the source files) |
 | Rows in `agg_traffic_daily` (rollup) | ≈ 5.5 M |
 | Backfill DAG runtime (MEDIUM warehouse) | **≈ 3 minutes** end-to-end |
 | Steady-state warehouse | X-SMALL (auto-suspend 300 s) |
@@ -163,6 +167,17 @@ delay_veh_hours    = max( (1/avg_speed − 1/65) × length_mi × total_flow, 0 )
 - **Loading older data into dbt models needs a start date:** `dbt build --vars '{backfill_start_date: "2018-01-01"}'`.
 - **Rejected rows are skipped.** `COPY INTO` uses `ON_ERROR = 'CONTINUE'`, so check Snowflake's `COPY_HISTORY` after a load.
 - **Files are downloaded by hand,** because PeMS requires a login.
+
+## Run it locally, without Snowflake
+
+`scripts/local_demo.py` runs the fact and daily dbt models on DuckDB, then checks the results. You need free PeMS Station Hour files (see below for how to get them).
+
+```bash
+pip install -r requirements-test.txt
+python scripts/local_demo.py data/station-hour --years 2019-2020
+```
+
+It reproduces the hourly and yearly numbers above. Dimensions are simplified to one current row per station, so SCD2 history is only in the Snowflake version.
 
 ## Quick start (full backfill)
 
@@ -234,6 +249,8 @@ snowflake/
 ├── scripts/
 │   ├── r3_backfill_year.sh                # Multi-year SnowSQL PUT loader (bash 3.2 compatible)
 │   ├── r4_load_pipeline.sql               # Manual fallback when Airflow isn't available
+│   ├── local_demo.py                      # End-to-end run on DuckDB, no Snowflake needed
+│   ├── duckdb_models.py                   # Renders the dbt models for DuckDB (demo + tests)
 │   └── dbt.sh                             # Wrapper that sources .env + pins --profiles-dir/--project-dir
 ├── dbt/                                   # dbt-snowflake project (parallel transform layer)
 │   ├── dbt_project.yml
