@@ -130,7 +130,37 @@ GROUP BY 1,2,3,4,5,6,7,8,9,10,11
 HAVING COUNT(*) >= 10
 ORDER BY sum_delay_veh_hours DESC NULLS LAST;
 
--- 5) District summary: month × district scorecard for executive view.
+-- 5) Pattern view: drop the date dimension and collapse to
+-- district × freeway × day-of-week × hour-of-day. The hero heatmap for the
+-- Tableau Public workbook lives here. Cardinality ≈ 12 districts ×
+-- ~200 freeway-directions × 7 days × 24 hours ≈ 400k rows — small enough
+-- to embed as a full extract under Tableau Public's 15M-row ceiling.
+CREATE OR REPLACE VIEW TRAFFIC_PEMS_DB.ANALYTICS.v_wait_by_pattern AS
+SELECT
+  dist.district_sk,
+  dist.district_name,
+  dist.region,
+  fwy.freeway_label,
+  fwy.freeway_number,
+  fwy.direction_of_travel,
+  d.day_name,
+  d.is_weekend,
+  tod.hour_sk,
+  tod.hour_label,
+  tod.peak_period,
+  tod.is_peak,
+  AVG(f.avg_speed_mph)        AS avg_speed_mph,
+  AVG(f.delay_min_per_veh)    AS avg_delay_min_per_veh,
+  SUM(f.delay_veh_hours)      AS total_delay_veh_hours,
+  SUM(f.total_flow_veh)       AS total_flow_veh
+FROM TRAFFIC_PEMS_DB.EDW.fact_traffic_hour f
+JOIN TRAFFIC_PEMS_DB.EDW.dim_freeway  fwy  ON fwy.freeway_sk  = f.freeway_sk
+JOIN TRAFFIC_PEMS_DB.EDW.dim_district dist ON dist.district_sk = f.district_sk
+JOIN TRAFFIC_PEMS_DB.EDW.dim_date     d    ON d.date_sk        = f.posted_date_sk
+JOIN TRAFFIC_PEMS_DB.EDW.dim_time_of_day tod ON tod.hour_sk    = f.hour_sk
+GROUP BY 1,2,3,4,5,6,7,8,9,10,11,12;
+
+-- 6) District summary: month × district scorecard for executive view.
 CREATE OR REPLACE VIEW TRAFFIC_PEMS_DB.ANALYTICS.v_district_summary AS
 SELECT
   d.year,
