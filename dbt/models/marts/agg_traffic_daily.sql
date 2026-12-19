@@ -25,8 +25,10 @@ with fact as (
 
 select
     station_sk,
-    freeway_sk,
-    district_sk,
+    -- Caltrans can change a station's freeway or direction mid-day. Keep the latest,
+    -- so the grain stays one row per station and day.
+    max_by(freeway_sk, sample_datetime)  as freeway_sk,
+    max_by(district_sk, sample_datetime) as district_sk,
     posted_date_sk,
     count(*)                  as hours_observed,
     sum(total_flow_veh)       as total_flow_veh,
@@ -37,4 +39,4 @@ select
     sum(vmt)                  as total_vmt,
     sum(vht)                  as total_vht
 from fact
-group by 1, 2, 3, 4
+group by station_sk, posted_date_sk

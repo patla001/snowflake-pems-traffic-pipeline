@@ -71,8 +71,11 @@ CREATE OR REPLACE PROCEDURE TRAFFIC_PEMS_DB.EDW.load_fact_traffic_hour(batch_id 
       ON d.full_date = DATE(s.sample_datetime)
     WHERE s.ingest_batch_id = :batch_id
       AND NOT EXISTS (
+        -- Match on the station ID, not station_sk: a changed station gets a new
+        -- station_sk, and matching on that would load its old hours a second time.
         SELECT 1 FROM fact_traffic_hour f
-        WHERE f.station_sk = st.station_sk
+        JOIN dim_station loaded ON loaded.station_sk = f.station_sk
+        WHERE loaded.station_nk = s.station_id
           AND f.sample_datetime = s.sample_datetime
       );
     COMMIT;
@@ -91,8 +94,10 @@ CREATE OR REPLACE PROCEDURE TRAFFIC_PEMS_DB.EDW.refresh_agg_traffic_daily(batch_
     USING (
       SELECT
         f.station_sk,
-        f.freeway_sk,
-        f.district_sk,
+        -- A station can change freeway or direction mid-day; keep the latest so the MERGE
+        -- source has one row per (station, day).
+        MAX_BY(f.freeway_sk, f.sample_datetime)                   AS freeway_sk,
+        MAX_BY(f.district_sk, f.sample_datetime)                  AS district_sk,
         f.posted_date_sk,
         COUNT(*)                                                  AS hours_observed,
         SUM(f.total_flow_veh)                                     AS total_flow_veh,
@@ -107,7 +112,7 @@ CREATE OR REPLACE PROCEDURE TRAFFIC_PEMS_DB.EDW.refresh_agg_traffic_daily(batch_
         SELECT DISTINCT posted_date_sk FROM fact_traffic_hour
         WHERE ingest_batch_id = :batch_id
       )
-      GROUP BY 1, 2, 3, 4
+      GROUP BY f.station_sk, f.posted_date_sk
     ) s
     ON t.station_sk = s.station_sk AND t.posted_date_sk = s.posted_date_sk
     WHEN MATCHED THEN UPDATE SET

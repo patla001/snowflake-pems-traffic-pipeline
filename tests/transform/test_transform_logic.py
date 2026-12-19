@@ -1,50 +1,15 @@
-"""Runs the dbt models' SQL on DuckDB, so load logic is tested without a warehouse.
-
-The Jinja is rendered with small stand-ins for dbt's functions and sqlglot
-translates Snowflake SQL to DuckDB. This checks logic, not Snowflake itself.
-"""
+"""Tests the dbt models' load logic on DuckDB, without a warehouse."""
 
 import re
+import sys
 from pathlib import Path
 
 import duckdb
-import jinja2
 import pytest
-import sqlglot
 
 ROOT = Path(__file__).resolve().parents[2]
-MARTS = ROOT / "dbt/models/marts"
-MACRO = (ROOT / "dbt/macros/incremental_window_start.sql").read_text()
-
-
-def build(con, model, key, **variables):
-    """Full build the first time, then an incremental merge on `key`."""
-    exists = con.execute(
-        "select count(*) from information_schema.tables where table_name = ?", [model]
-    ).fetchone()[0]
-    values = {"lookback_days": 7, **variables}
-    env = jinja2.Environment(extensions=["jinja2.ext.do"])
-    sql = env.from_string(MACRO + (MARTS / f"{model}.sql").read_text()).render(
-        config=lambda **_: "",
-        ref=lambda name: name,
-        source=lambda _schema, name: name,
-        this=model,
-        is_incremental=lambda: bool(exists),
-        var=lambda name, default=None: values.get(name, default),
-    )
-    query = sqlglot.transpile(sql, read="snowflake", write="duckdb")[0]
-    if not exists:
-        con.execute(f"create table {model} as {query}")
-        return
-    con.execute(f"create or replace temp table new_rows as {query}")
-    match = " and ".join(f"t.{c} = n.{c}" for c in key)
-    con.execute(f"delete from {model} t using new_rows n where {match}")
-    con.execute(f"insert into {model} select * from new_rows")
-
-
-def run(con, **variables):
-    build(con, "fact_traffic_hour", ["station_sk", "sample_datetime"], **variables)
-    build(con, "agg_traffic_daily", ["station_sk", "posted_date_sk"], **variables)
+sys.path.insert(0, str(ROOT / "scripts"))
+from duckdb_models import build_marts as run  # noqa: E402
 
 
 def add_hour(con, ts, speed=32.5, flow=1000):
@@ -114,6 +79,16 @@ def test_rerun_is_idempotent(con):
     before = con.execute("select * from fact_traffic_hour").fetchall()
     run(con)
     assert con.execute("select * from fact_traffic_hour").fetchall() == before
+
+
+def test_station_changing_freeway_midday_stays_one_daily_row(con):
+    con.execute("insert into dim_freeway values (21, 805, 'N')")
+    add_hour(con, "2024-06-10 08:00")
+    add_hour(con, "2024-06-10 09:00")
+    con.execute("update stg_pems_hour_deduped set freeway = 805 where hour(sample_datetime) = 9")
+    run(con)
+    rows = con.execute("select freeway_sk, hours_observed from agg_traffic_daily").fetchall()
+    assert rows == [(21, 2)]
 
 
 def test_holiday_seed_covers_every_full_year_once():
