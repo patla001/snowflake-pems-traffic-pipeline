@@ -1,13 +1,14 @@
 # dbt profile for the PeMS Snowflake project.
-# Password is read from SNOWSQL_PWD at runtime — never commit a real password here.
+# Account, user and password come from DBT_SNOWFLAKE_ACCOUNT, DBT_SNOWFLAKE_USER and
+# SNOWSQL_PWD at runtime (see .env.example) — never commit real values here.
 # Run dbt from the repo root with:  dbt <cmd> --profiles-dir ./dbt --project-dir ./dbt
 pems_snowflake:
   target: dev
   outputs:
     dev:
       type: snowflake
-      account: IKFTMWM-HIB57885
-      user: epatlan1742
+      account: "{{ env_var('DBT_SNOWFLAKE_ACCOUNT') }}"
+      user: "{{ env_var('DBT_SNOWFLAKE_USER') }}"
       password: "{{ env_var('SNOWSQL_PWD') }}"
       role: ACCOUNTADMIN
       database: TRAFFIC_PEMS_DB

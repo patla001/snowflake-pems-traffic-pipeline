@@ -102,6 +102,17 @@ GROUP BY 1,2,3,4,5,6,7,8,9;
 -- available history. Filter dates in Tableau to scope to a specific year or
 -- date range. Plots lat/lon so Tableau can render a map + filter to top N.
 CREATE OR REPLACE VIEW TRAFFIC_PEMS_DB.ANALYTICS.v_top_bottlenecks AS
+-- pct_observed: share of readings measured by sensors rather than estimated by
+-- PeMS. Filter to >= 50 for reliable rankings. Read from the hourly fact because
+-- the daily rollup does not carry it.
+WITH observed AS (
+  SELECT
+    station_sk,
+    FLOOR(posted_date_sk / 10000) AS year,
+    ROUND(AVG(pct_observed), 1)   AS pct_observed
+  FROM TRAFFIC_PEMS_DB.EDW.fact_traffic_hour
+  GROUP BY 1, 2
+)
 SELECT
   st.station_nk            AS station_id,
   st.station_name,
@@ -119,11 +130,16 @@ SELECT
   AVG(agg.peak_hour_speed_mph)   AS avg_peak_hour_speed_mph,
   AVG(agg.total_delay_veh_hours) AS avg_daily_delay_veh_hours,
   SUM(agg.total_delay_veh_hours) AS sum_delay_veh_hours,
-  SUM(agg.total_flow_veh)        AS sum_total_flow_veh
+  SUM(agg.total_flow_veh)        AS sum_total_flow_veh,
+  MAX(fwy.freeway_label)         AS freeway_label,
+  MAX(obs.pct_observed)          AS pct_observed
 FROM TRAFFIC_PEMS_DB.EDW.agg_traffic_daily agg
 JOIN TRAFFIC_PEMS_DB.EDW.dim_station st  ON st.station_sk = agg.station_sk AND st.is_current
+LEFT JOIN TRAFFIC_PEMS_DB.EDW.dim_freeway fwy
+  ON fwy.freeway_number = st.freeway AND fwy.direction_of_travel = st.direction_of_travel
 JOIN TRAFFIC_PEMS_DB.EDW.dim_district dist ON dist.district_sk = agg.district_sk
 JOIN TRAFFIC_PEMS_DB.EDW.dim_date     d   ON d.date_sk        = agg.posted_date_sk
+LEFT JOIN observed obs ON obs.station_sk = agg.station_sk AND obs.year = d.year
 WHERE st.station_type = 'ML'   -- mainline only; ramps (FR/OR/FF) lack speed data
   AND agg.total_delay_veh_hours IS NOT NULL
 GROUP BY 1,2,3,4,5,6,7,8,9,10,11

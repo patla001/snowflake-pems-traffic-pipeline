@@ -120,18 +120,25 @@ CREATE OR REPLACE PROCEDURE TRAFFIC_PEMS_DB.EDW.merge_dim_station_scd2()
 
 -- ---------- dim_freeway Type 1 ----------
 -- Insert any (freeway, direction) pair seen in current station data that
--- isn't already in dim_freeway. Label is "I-5 N", "US-101 S", etc.
+-- isn't already in dim_freeway. Label is "I-5 N", "SR-78 E", etc.
 CREATE OR REPLACE PROCEDURE TRAFFIC_PEMS_DB.EDW.merge_dim_freeway()
   RETURNS VARCHAR
   LANGUAGE SQL
   AS
   $$
   BEGIN
+    -- Type 1: correct labels on existing rows. Interstates listed are the
+    -- District 11 ones; extend the list (here and below) for other districts.
+    UPDATE dim_freeway
+    SET freeway_label = CASE WHEN freeway_number IN (5, 8, 15, 805) THEN 'I-' ELSE 'SR-' END || freeway_number::VARCHAR || ' ' || direction_of_travel
+    WHERE freeway_label IS DISTINCT FROM
+      CASE WHEN freeway_number IN (5, 8, 15, 805) THEN 'I-' ELSE 'SR-' END || freeway_number::VARCHAR || ' ' || direction_of_travel;
+
     INSERT INTO dim_freeway (freeway_number, direction_of_travel, freeway_label, district)
     SELECT
       s.freeway,
       s.direction_of_travel,
-      'SR-' || s.freeway::VARCHAR || ' ' || s.direction_of_travel AS freeway_label,
+      CASE WHEN s.freeway IN (5, 8, 15, 805) THEN 'I-' ELSE 'SR-' END || s.freeway::VARCHAR || ' ' || s.direction_of_travel AS freeway_label,
       ANY_VALUE(s.district)
     FROM (
       SELECT freeway, direction_of_travel, district
