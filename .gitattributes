@@ -1,0 +1,3 @@
+# GitHub language bar: skip the generated dbt docs page and count SQL
+docs-site/** linguist-documentation
+*.sql linguist-detectable
