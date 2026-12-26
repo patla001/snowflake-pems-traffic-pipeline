@@ -1,5 +1,11 @@
 # Tableau workbook — build, refresh, publish
 
+**Published:** [San Diego Freeway Delay: Where to Act First](https://public.tableau.com/views/SanDiegoFreewayDelayWheretoActFirst/WhereshouldSanDiegoactfirsttocutfreewaydelay?Year=2025).
+The workbook is [`pems_decision_dashboard.twbx`](pems_decision_dashboard.twbx). Its data is
+packaged inside, so it opens in Tableau without a Snowflake connection.
+
+The rest of this page covers the earlier `dashboard.twb` and the larger plan.
+
 The plan for a 4-dashboard story (not published yet) built on the PeMS pipeline's
 `TRAFFIC_PEMS_DB.ANALYTICS` views, packaged for Tableau Public.
 

@@ -10,7 +10,7 @@
 
 **A batch data pipeline that turns 133 million hourly freeway sensor readings into a star schema for traffic-delay analysis.** It loads Caltrans data for the San Diego region (December 2015 to April 2026) into Snowflake, orchestrates it with Airflow, models it with stored procedures and dbt, and serves it to Tableau.
 
-**Built by Ezer Patlan**, San Diego State University · [LinkedIn](https://www.linkedin.com/in/ezer-patlan/) · [GitHub](https://github.com/patla001)
+**Built by Ezer Patlan**, San Diego State University · [LinkedIn](https://www.linkedin.com/in/ezer-patlan/) · [GitHub](https://github.com/patla001) · [Live dashboard](https://public.tableau.com/views/SanDiegoFreewayDelayWheretoActFirst/WhereshouldSanDiegoactfirsttocutfreewaydelay?Year=2025)
 
 ![Demo: raw files, full local run, dbt lineage graph, and delay by year and by hour](docs/demo.gif)
 
@@ -26,7 +26,21 @@
 | **Reliability** | Batch-keyed loads, deduplication, retries, 20 dbt data tests, SQL logic tests in CI |
 | **Docs** | [Live dbt docs and lineage graph](https://patla001.github.io/snowflake-pems-traffic-pipeline) · [pipeline runbook](docs/PIPELINE_EXECUTION.md) |
 
-SDSU capstone project. The Tableau workbook and the plan for a larger dashboard story are in [`tableau/`](tableau/README.md).
+SDSU capstone project. The Tableau workbooks are in [`tableau/`](tableau/README.md).
+
+## Decision dashboard: where should San Diego act first?
+
+[![Interactive Tableau dashboard: map, corridor ranking, value of each fix, and delay by day and hour](tableau/screenshots/decision-dashboard.png)](https://public.tableau.com/views/SanDiegoFreewayDelayWheretoActFirst/WhereshouldSanDiegoactfirsttocutfreewaydelay?Year=2025)
+
+**[Open the interactive dashboard on Tableau Public](https://public.tableau.com/views/SanDiegoFreewayDelayWheretoActFirst/WhereshouldSanDiegoactfirsttocutfreewaydelay?Year=2025)** (no sign-in needed). Click a corridor or location to filter, and use the sliders to test how many locations to fix and by how much.
+
+**Recommendation, from 2025 data:**
+
+- **Where:** start with ten locations on I-15, I-5, SR-78 and I-805. They are 2% of the stations studied but 13% of the delay.
+- **When:** focus on weekdays from 2 to 7 PM, when 60% of the delay happens.
+- **What it is worth:** delay at the 441 stations studied cost travelers about $442 million. Cutting delay by 10% at the ten locations would be worth about $5.8 million a year.
+
+**How to read these numbers:** they cover mainline stations with at least 50% observed sensor data, so they are lower than the all-station totals below. Delay is valued at $29.15 per vehicle-hour, the federal all-purpose value in [Caltrans' 2026 comparison table](https://dot.ca.gov/-/media/dot-media/programs/transportation-planning/documents/division-transportation-planning/transportation-economics/cal-bc-federal-comparison-of-value-matrix-2026-a11y.pdf). Savings are what-if estimates of public benefit before project costs, not a forecast for a specific project.
 
 ## What the data shows
 
@@ -260,7 +274,8 @@ snowflake/
 │   ├── snapshots/dim_station_snapshot.sql # SCD2 via 'check' strategy + invalidate_hard_deletes
 │   └── models/                            # sources.yml + marts/ (4 models, 20 data tests)
 ├── tableau/
-│   ├── dashboard.twb                      # Tableau Desktop workbook (connection details removed)
+│   ├── pems_decision_dashboard.twbx       # Published decision dashboard, data included
+│   ├── dashboard.twb                      # Earlier workbook (connection details removed)
 │   ├── README.md                          # Refresh and publish steps
 │   └── spec.md                            # Plan for a 4-dashboard story
 ├── tests/dags/                            # DAG import / tag / retries pytest
