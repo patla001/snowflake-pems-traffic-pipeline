@@ -1,4 +1,5 @@
-[← Home](../README.md)
+| [Overview](../README.md) | [Findings](findings.md) | [How it works](how-it-works.md) | **📍 Skills** | [Technical details](TECHNICAL.md) | [▶ Live dashboard](https://public.tableau.com/views/SanDiegoFreewayDelayWheretoActFirst/WhereshouldSanDiegoactfirsttocutfreewaydelay?Year=2025) |
+|:---:|:---:|:---:|:---:|:---:|:---:|
 
 # Skills
 
@@ -12,7 +13,3 @@
 | **Testing and CI** | SQL logic, dbt and pipeline checks run on every change | [CI runs](https://github.com/patla001/snowflake-pems-traffic-pipeline/actions) |
 
 **Want to talk about it?** [Connect with me on LinkedIn](https://www.linkedin.com/in/ezer-patlan/).
-
----
-
-[← How it works](how-it-works.md) · **Next:** [Technical details →](TECHNICAL.md)

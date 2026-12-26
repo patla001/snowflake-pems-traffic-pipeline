@@ -1,4 +1,5 @@
-[← Home](../README.md)
+| [Overview](../README.md) | [Findings](findings.md) | [How it works](how-it-works.md) | [Skills](skills.md) | **📍 Technical details** | [▶ Live dashboard](https://public.tableau.com/views/SanDiegoFreewayDelayWheretoActFirst/WhereshouldSanDiegoactfirsttocutfreewaydelay?Year=2025) |
+|:---:|:---:|:---:|:---:|:---:|:---:|
 
 # Technical details
 

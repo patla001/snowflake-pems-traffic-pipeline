@@ -1,4 +1,5 @@
-[← Home](../README.md)
+| [Overview](../README.md) | **📍 Findings** | [How it works](how-it-works.md) | [Skills](skills.md) | [Technical details](TECHNICAL.md) | [▶ Live dashboard](https://public.tableau.com/views/SanDiegoFreewayDelayWheretoActFirst/WhereshouldSanDiegoactfirsttocutfreewaydelay?Year=2025) |
+|:---:|:---:|:---:|:---:|:---:|:---:|
 
 # Findings
 
@@ -63,7 +64,3 @@ The figures cover mainline stations with at least 50% observed sensor data, so t
 Delay is the extra time compared with driving at 65 mph.
 
 </details>
-
----
-
-**Next:** [How it works →](how-it-works.md)

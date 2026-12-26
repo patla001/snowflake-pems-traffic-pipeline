@@ -1,4 +1,5 @@
-[← Home](../README.md)
+| [Overview](../README.md) | [Findings](findings.md) | **📍 How it works** | [Skills](skills.md) | [Technical details](TECHNICAL.md) | [▶ Live dashboard](https://public.tableau.com/views/SanDiegoFreewayDelayWheretoActFirst/WhereshouldSanDiegoactfirsttocutfreewaydelay?Year=2025) |
+|:---:|:---:|:---:|:---:|:---:|:---:|
 
 # How it works
 
@@ -21,7 +22,3 @@ flowchart LR
 ![Demo: raw files, full local run, dbt lineage graph, and delay by year and by hour](demo.gif)
 
 *A real run on the full dataset. You can [run it yourself without Snowflake](TECHNICAL.md#run-it-locally-without-snowflake).*
-
----
-
-[← Findings](findings.md) · **Next:** [Skills →](skills.md)
