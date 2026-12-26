@@ -10,6 +10,8 @@
 
 **A batch data pipeline that turns 133 million hourly freeway sensor readings into a star schema for traffic-delay analysis.** It loads Caltrans data for the San Diego region (December 2015 to April 2026) into Snowflake, orchestrates it with Airflow, models it with stored procedures and dbt, and serves it to Tableau.
 
+**Built by Ezer Patlan**, San Diego State University · [LinkedIn](https://www.linkedin.com/in/ezer-patlan/) · [GitHub](https://github.com/patla001)
+
 ![Demo: raw files, full local run, dbt lineage graph, and delay by year and by hour](docs/demo.gif)
 
 *Recorded from a real run of `scripts/local_demo.py` on the full dataset. [Run it yourself](#run-it-locally-without-snowflake).*
