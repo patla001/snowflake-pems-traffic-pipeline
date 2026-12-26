@@ -105,3 +105,6 @@ dbt/logs/
 
 # Local demo databases
 *.duckdb
+
+# Local assistant instructions
+CLAUDE.md
