@@ -20,11 +20,13 @@ pip install 'dbt-core>=1.8,<2' 'dbt-snowflake>=1.8,<2'
 
 ## Configure credentials
 
-Add one line to the gitignored `.env` at the repo root (the same file
+Add these lines to the gitignored `.env` at the repo root (the same file
 that already holds `AIRFLOW_CONN_SNOWFLAKE_DEFAULT`):
 
 ```bash
 SNOWSQL_PWD=your-snowflake-password
+DBT_SNOWFLAKE_ACCOUNT=myorg-myaccount
+DBT_SNOWFLAKE_USER=MYUSER
 ```
 
 Use the **plain** password — not URL-encoded. `profiles.yml` reads it at
@@ -47,6 +49,7 @@ Equivalent raw form if you'd rather not use the wrapper:
 
 ```bash
 export SNOWSQL_PWD='your-snowflake-password'
+export DBT_SNOWFLAKE_ACCOUNT='myorg-myaccount' DBT_SNOWFLAKE_USER='MYUSER'
 dbt debug --profiles-dir ./dbt --project-dir ./dbt
 ```
 

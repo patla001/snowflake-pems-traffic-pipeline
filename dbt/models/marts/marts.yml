@@ -15,7 +15,7 @@ models:
         data_tests:
           - not_null
       - name: freeway_label
-        description: Display label, "SR-<number> <direction>".
+        description: Display label, e.g. "I-5 N" for interstates or "SR-78 E" for state routes.
         data_tests:
           - not_null
 

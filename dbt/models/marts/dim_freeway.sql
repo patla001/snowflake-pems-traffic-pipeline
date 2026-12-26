@@ -8,7 +8,7 @@
 select
     freeway              as freeway_number,
     direction_of_travel,
-    'SR-' || freeway::varchar || ' ' || direction_of_travel as freeway_label,
+    case when freeway in (5, 8, 15, 805) then 'I-' else 'SR-' end || freeway::varchar || ' ' || direction_of_travel as freeway_label,
     any_value(district)  as district
 from {{ source('staging', 'stg_pems_hour_deduped') }}
 where freeway is not null

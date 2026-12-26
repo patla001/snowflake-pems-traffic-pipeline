@@ -25,13 +25,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Verify SNOWSQL_PWD secret
+      - name: Verify Snowflake secrets
         env:
           PW: ${{ secrets.SNOWSQL_PWD }}
+          ACCOUNT: ${{ secrets.DBT_SNOWFLAKE_ACCOUNT }}
+          SF_USER: ${{ secrets.DBT_SNOWFLAKE_USER }}
         run: |
-          if [ -z "$PW" ]; then
-            echo "::error::SNOWSQL_PWD repository secret is not set."
-            echo "::error::Add it at: Settings → Secrets and variables → Actions → New repository secret"
+          if [ -z "$PW" ] || [ -z "$ACCOUNT" ] || [ -z "$SF_USER" ]; then
+            echo "::error::Set the SNOWSQL_PWD, DBT_SNOWFLAKE_ACCOUNT and DBT_SNOWFLAKE_USER repository secrets."
+            echo "::error::Add them at: Settings → Secrets and variables → Actions → New repository secret"
             exit 1
           fi
 
@@ -53,6 +55,8 @@ jobs:
         working-directory: dbt
         env:
           SNOWSQL_PWD: ${{ secrets.SNOWSQL_PWD }}
+          DBT_SNOWFLAKE_ACCOUNT: ${{ secrets.DBT_SNOWFLAKE_ACCOUNT }}
+          DBT_SNOWFLAKE_USER: ${{ secrets.DBT_SNOWFLAKE_USER }}
         run: dbt docs generate --static --profiles-dir .
 
       - name: Stage _site folder for Pages

@@ -68,4 +68,6 @@ jobs:
         env:
           # parse doesn't connect, but env_var() must be resolvable at template-render time
           SNOWSQL_PWD: ci-dummy-value-not-used
+          DBT_SNOWFLAKE_ACCOUNT: ci-dummy-account
+          DBT_SNOWFLAKE_USER: ci-dummy-user
         run: dbt parse --profiles-dir .
