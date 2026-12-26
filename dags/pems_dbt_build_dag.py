@@ -66,6 +66,12 @@ if [ -z "${SNOWSQL_PWD:-}" ]; then
   exit 1
 fi
 
+if [ -z "${DBT_SNOWFLAKE_ACCOUNT:-}" ] || [ -z "${DBT_SNOWFLAKE_USER:-}" ]; then
+  echo "error: DBT_SNOWFLAKE_ACCOUNT and DBT_SNOWFLAKE_USER must be set in the container env." >&2
+  echo "  Set them the same way as SNOWSQL_PWD (see .env.example)." >&2
+  exit 1
+fi
+
 cd "$DBT_PROJECT"
 "$DBT_VENV/bin/dbt" deps     --profiles-dir . --project-dir .
 "$DBT_VENV/bin/dbt" snapshot --profiles-dir . --project-dir .
