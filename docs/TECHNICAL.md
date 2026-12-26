@@ -1,6 +1,8 @@
+[← Home](../README.md)
+
 # Technical details
 
-How the pipeline is built, and how to run it. For the results and the dashboard, see the [main README](../README.md).
+How the pipeline is built, and how to run it. For the results, see [Findings](findings.md). To run or troubleshoot each step, see the [pipeline runbook](PIPELINE_EXECUTION.md).
 
 **On this page:** [Architecture](#architecture) · [Tech stack](#tech-stack) · [Data volume & runtime](#data-volume--runtime) · [Data model](#data-model) · [Design decisions](#design-decisions) · [Known limitations](#known-limitations) · [Run it locally, without Snowflake](#run-it-locally-without-snowflake) · [Quick start (full backfill)](#quick-start-full-backfill) · [Local development](#local-development) · [Repo layout](#repo-layout)
 
@@ -136,7 +138,7 @@ pip install -r requirements-test.txt
 python scripts/local_demo.py data/station-hour --years 2019-2020
 ```
 
-It reproduces the hourly and yearly numbers in the main README. Dimensions are simplified to one current row per station, so SCD2 history is only in the Snowflake version.
+It reproduces the hourly and yearly numbers in [Findings](findings.md). Dimensions are simplified to one current row per station, so SCD2 history is only in the Snowflake version.
 
 ## Quick start (full backfill)
 
@@ -224,7 +226,7 @@ snowflake/
 │   └── spec.md                            # Plan for a 4-dashboard story
 ├── tests/dags/                            # DAG import / tag / retries pytest
 ├── tests/transform/                       # dbt load logic, run on DuckDB
-├── docs/TECHNICAL.md                      # This page
+├── docs/                                  # findings, how-it-works, skills, and this page
 ├── docs/PIPELINE_EXECUTION.md             # Long-form pipeline runbook
 ├── .astro/config.yaml                     # Astro project marker
 ├── Dockerfile                             # Astro Runtime 3.2 — for Astronomer / Astro Cloud
