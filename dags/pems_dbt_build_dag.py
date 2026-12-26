@@ -4,7 +4,7 @@ Snowflake account as the proc-driven pems_traffic_pipeline DAG.
 
 Why a separate DAG instead of a task in the existing one:
   - dbt-core's pinned deps clash with Airflow 3's task SDK if installed in
-    the main Airflow venv (documented in CLAUDE.md). This DAG isolates dbt
+    the main Airflow venv (documented in dbt/README.md). This DAG isolates dbt
     inside its own bootstrapped venv at /tmp/dbt_venv.
   - The proc-driven DAG continues to be production; this DAG demonstrates
     the dbt port path side-by-side, so both are visible in the UI.
